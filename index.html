@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>コンティキ号 1947 — 太平洋いかだ航海</title>
+<meta name="description" content="1947年、バルサ材のいかだでペルーからポリネシアへ。101日間の太平洋横断を追体験するカード型航海ゲーム。">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;touch-action:manipulation}
+body{font-family:'Helvetica Neue',Arial,'Hiragino Kaku Gothic ProN',sans-serif;color:#f0ece4;background:#0a1628}
+
+/* ── Ocean BG ── */
+.ocean{position:fixed;inset:0;background:linear-gradient(180deg,#0b1a30 0%,#0d2847 35%,#145374 65%,#1a6fa0 100%);overflow:hidden;z-index:0}
+.wave{position:absolute;width:250%;height:100px;border-radius:45%;opacity:.04;background:#fff;left:-50%}
+.wave-1{bottom:10%;animation:wv 7s ease-in-out infinite}
+.wave-2{bottom:18%;animation:wv 9s ease-in-out infinite reverse;opacity:.03}
+.wave-3{bottom:26%;animation:wv 11s ease-in-out infinite 1s;opacity:.025}
+@keyframes wv{0%,100%{transform:translateX(0) rotate(0deg)}50%{transform:translateX(3%) rotate(.5deg)}}
+
+/* stars */
+.stars{position:absolute;inset:0;transition:opacity 1.5s}
+.star{position:absolute;width:2px;height:2px;background:#fff;border-radius:50%;animation:twinkle 3s ease-in-out infinite}
+@keyframes twinkle{0%,100%{opacity:.3}50%{opacity:1}}
+
+/* ── Layout ── */
+.screen{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;transition:opacity .5s;pointer-events:none;opacity:0}
+.screen.active{opacity:1;pointer-events:auto}
+
+/* ── Lang toggle ── */
+.lang-toggle{position:fixed;top:12px;right:12px;z-index:100;display:flex;gap:2px;background:rgba(0,0,0,.4);border-radius:8px;padding:3px;backdrop-filter:blur(8px)}
+.lang-btn{background:transparent;border:none;color:rgba(255,255,255,.45);font-size:11px;font-weight:700;padding:4px 10px;border-radius:6px;cursor:pointer;transition:.2s}
+.lang-btn.active{background:rgba(255,255,255,.15);color:#fff}
+
+/* ── Title screen ── */
+#title-screen{text-align:center;gap:20px}
+.title-raft{font-size:64px;filter:drop-shadow(0 4px 20px rgba(0,0,0,.5));animation:float 4s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.title-main{font-size:clamp(28px,7vw,48px);font-weight:900;letter-spacing:-1px;text-shadow:0 2px 20px rgba(0,0,0,.5)}
+.title-sub{font-size:clamp(13px,3.5vw,18px);color:rgba(255,255,255,.6);margin-top:4px;font-weight:400}
+.title-year{font-size:clamp(14px,3vw,18px);color:#e8b923;font-weight:700;letter-spacing:3px;margin-top:8px}
+.title-intro{max-width:520px;font-size:clamp(12px,2.8vw,14px);line-height:1.8;color:rgba(255,255,255,.55);margin-top:12px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:14px 36px;border:none;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer;transition:.2s;letter-spacing:.5px}
+.btn:active{transform:scale(.96)}
+.btn-start{background:linear-gradient(135deg,#e8b923,#d4a017);color:#1a1a1a;margin-top:20px;box-shadow:0 4px 24px rgba(232,185,35,.3)}
+.btn-start:hover{box-shadow:0 6px 32px rgba(232,185,35,.5)}
+
+/* ── Game screen ── */
+#game-screen{justify-content:flex-start;padding-top:16px;gap:0}
+.game-header{width:100%;max-width:440px;display:flex;justify-content:space-between;align-items:center;padding:8px 4px;font-size:13px;color:rgba(255,255,255,.6)}
+.day-display{font-weight:700;font-size:16px;color:#e8b923}
+.weather-icon{font-size:20px}
+
+/* resources */
+.resources{width:100%;max-width:440px;display:flex;flex-direction:column;gap:6px;margin:8px 0 12px}
+.res-row{display:flex;align-items:center;gap:8px;font-size:12px}
+.res-icon{width:24px;text-align:center;font-size:16px}
+.res-label{width:50px;color:rgba(255,255,255,.6);font-weight:600;font-size:11px}
+.res-bar{flex:1;height:10px;background:rgba(255,255,255,.08);border-radius:5px;overflow:hidden;position:relative}
+.res-fill{height:100%;border-radius:5px;transition:width .6s ease}
+.res-fill.food{background:linear-gradient(90deg,#e74c3c,#2ecc71)}
+.res-fill.hp{background:linear-gradient(90deg,#e74c3c,#3498db)}
+.res-fill.morale{background:linear-gradient(90deg,#e74c3c,#f39c12)}
+.res-val{width:28px;text-align:right;font-weight:700;font-size:12px;font-variant-numeric:tabular-nums}
+
+/* event card */
+.card-area{flex:1;width:100%;max-width:440px;display:flex;align-items:center;justify-content:center;min-height:0}
+.event-card{width:100%;background:rgba(255,255,255,.07);backdrop-filter:blur(16px);border-radius:20px;border:1px solid rgba(255,255,255,.1);padding:24px 20px;text-align:center;animation:cardIn .4s ease}
+@keyframes cardIn{from{opacity:0;transform:translateY(20px) scale(.95)}to{opacity:1;transform:none}}
+.card-emoji{font-size:48px;margin-bottom:8px}
+.card-title{font-size:20px;font-weight:800;margin-bottom:8px}
+.card-desc{font-size:13px;line-height:1.7;color:rgba(255,255,255,.65);margin-bottom:16px}
+.card-choices{display:flex;flex-direction:column;gap:8px}
+.choice-btn{width:100%;padding:14px 16px;border:1px solid rgba(255,255,255,.15);border-radius:12px;background:rgba(255,255,255,.05);color:#f0ece4;font-size:14px;font-weight:600;cursor:pointer;transition:.2s;text-align:left}
+.choice-btn:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25)}
+.choice-btn:active{transform:scale(.98)}
+
+/* result card */
+.result-card{width:100%;background:rgba(255,255,255,.07);backdrop-filter:blur(16px);border-radius:20px;border:1px solid rgba(255,255,255,.1);padding:24px 20px;text-align:center;animation:cardIn .4s ease}
+.result-text{font-size:14px;line-height:1.7;margin-bottom:12px}
+.result-changes{display:flex;justify-content:center;gap:16px;margin-bottom:16px;font-size:13px;font-weight:700}
+.change-pos{color:#2ecc71}
+.change-neg{color:#e74c3c}
+.fact-box{background:rgba(232,185,35,.08);border:1px solid rgba(232,185,35,.2);border-radius:12px;padding:12px 14px;margin-bottom:16px;text-align:left}
+.fact-label{font-size:10px;font-weight:700;color:#e8b923;letter-spacing:1px;margin-bottom:4px;text-transform:uppercase}
+.fact-text{font-size:12px;line-height:1.7;color:rgba(255,255,255,.6)}
+.btn-next{background:rgba(255,255,255,.1);color:#f0ece4;border:1px solid rgba(255,255,255,.15);padding:12px 32px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;transition:.2s}
+.btn-next:hover{background:rgba(255,255,255,.18)}
+
+/* sailing card (no event) */
+.sailing-card{width:100%;background:rgba(255,255,255,.04);backdrop-filter:blur(12px);border-radius:20px;border:1px solid rgba(255,255,255,.06);padding:28px 20px;text-align:center;animation:cardIn .4s ease}
+.sailing-narration{font-size:14px;line-height:1.8;color:rgba(255,255,255,.5);margin-bottom:20px}
+.btn-sail{background:linear-gradient(135deg,rgba(26,111,160,.6),rgba(20,83,116,.6));color:#fff;border:1px solid rgba(255,255,255,.1);padding:14px 32px;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;transition:.2s}
+.btn-sail:hover{background:linear-gradient(135deg,rgba(26,111,160,.8),rgba(20,83,116,.8))}
+
+/* progress map */
+.progress-area{width:100%;max-width:440px;padding:12px 0 8px}
+.progress-labels{display:flex;justify-content:space-between;font-size:10px;color:rgba(255,255,255,.35);margin-bottom:4px;font-weight:600}
+.progress-track{width:100%;height:6px;background:rgba(255,255,255,.08);border-radius:3px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#e8b923,#f39c12);border-radius:3px;transition:width .8s ease;position:relative}
+.progress-dot{position:absolute;right:-5px;top:-4px;width:14px;height:14px;background:#e8b923;border-radius:50%;border:2px solid #0d2847;box-shadow:0 0 8px rgba(232,185,35,.5)}
+.progress-km{text-align:center;font-size:10px;color:rgba(255,255,255,.3);margin-top:4px;font-variant-numeric:tabular-nums}
+
+/* ── End screens ── */
+#win-screen,#lose-screen{text-align:center;gap:16px}
+.end-emoji{font-size:72px;animation:float 3s ease-in-out infinite}
+.end-title{font-size:clamp(24px,6vw,36px);font-weight:900}
+.end-sub{font-size:14px;color:rgba(255,255,255,.6);max-width:480px;line-height:1.7}
+.end-stats{display:flex;gap:20px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+.stat-item{text-align:center}
+.stat-val{font-size:24px;font-weight:800;color:#e8b923}
+.stat-label{font-size:10px;color:rgba(255,255,255,.4);margin-top:2px}
+.btn-retry{background:rgba(255,255,255,.1);color:#f0ece4;border:1px solid rgba(255,255,255,.15)}
+.end-facts{max-width:480px;text-align:left;background:rgba(255,255,255,.05);border-radius:16px;padding:16px 18px}
+.end-facts h3{font-size:13px;color:#e8b923;margin-bottom:8px}
+.end-facts p{font-size:12px;line-height:1.7;color:rgba(255,255,255,.55)}
+.lose-title{color:#e74c3c}
+
+/* ── Responsive ── */
+@media(max-width:480px){
+  .event-card,.result-card,.sailing-card{padding:18px 14px}
+  .card-emoji{font-size:40px}
+  .card-title{font-size:17px}
+  .choice-btn{padding:12px 14px;font-size:13px}
+}
+@media(min-height:800px){
+  .card-area{max-height:420px}
+}
+
+/* ── Milestone overlay ── */
+.milestone-overlay{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px;animation:fadeIn .5s}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.milestone-card{max-width:460px;width:100%;background:linear-gradient(145deg,rgba(232,185,35,.12),rgba(20,83,116,.2));backdrop-filter:blur(20px);border-radius:24px;border:1px solid rgba(232,185,35,.25);padding:28px 22px;text-align:center;animation:cardIn .5s ease}
+.milestone-day{font-size:11px;font-weight:700;color:#e8b923;letter-spacing:2px;margin-bottom:8px}
+.milestone-emoji{font-size:52px;margin-bottom:8px}
+.milestone-title{font-size:22px;font-weight:900;margin-bottom:10px}
+.milestone-desc{font-size:13px;line-height:1.8;color:rgba(255,255,255,.65);margin-bottom:16px}
+</style>
+</head>
+<body>
+
+<div class="ocean">
+  <div class="wave wave-1"></div>
+  <div class="wave wave-2"></div>
+  <div class="wave wave-3"></div>
+  <div class="stars" id="stars"></div>
+</div>
+
+<div class="lang-toggle">
+  <button class="lang-btn active" data-lang="ja" onclick="setLang('ja')">JA</button>
+  <button class="lang-btn" data-lang="en" onclick="setLang('en')">EN</button>
+</div>
+
+<!-- ═══ Title ═══ -->
+<div class="screen active" id="title-screen">
+  <div class="title-raft">⛵</div>
+  <div class="title-main" id="t-main">コンティキ号</div>
+  <div class="title-year">— 1 9 4 7 —</div>
+  <div class="title-sub" id="t-sub">太平洋いかだ航海</div>
+  <div class="title-intro" id="t-intro"></div>
+  <button class="btn btn-start" id="t-btn" onclick="startGame()"></button>
+</div>
+
+<!-- ═══ Game ═══ -->
+<div class="screen" id="game-screen">
+  <div class="game-header">
+    <div class="day-display" id="day-display"></div>
+    <div class="weather-icon" id="weather-icon">☀️</div>
+  </div>
+  <div class="resources">
+    <div class="res-row"><span class="res-icon">🍖</span><span class="res-label" id="r-food-l">食料</span><div class="res-bar"><div class="res-fill food" id="r-food"></div></div><span class="res-val" id="r-food-v">65</span></div>
+    <div class="res-row"><span class="res-icon">🪵</span><span class="res-label" id="r-hp-l">いかだ</span><div class="res-bar"><div class="res-fill hp" id="r-hp"></div></div><span class="res-val" id="r-hp-v">80</span></div>
+    <div class="res-row"><span class="res-icon">💪</span><span class="res-label" id="r-mor-l">士気</span><div class="res-bar"><div class="res-fill morale" id="r-mor"></div></div><span class="res-val" id="r-mor-v">70</span></div>
+  </div>
+  <div class="card-area" id="card-area"></div>
+  <div class="progress-area">
+    <div class="progress-labels"><span id="p-from">カヤオ</span><span id="p-to">ツアモツ</span></div>
+    <div class="progress-track"><div class="progress-fill" id="p-fill" style="width:0%"><div class="progress-dot"></div></div></div>
+    <div class="progress-km" id="p-km">0 km / 8,000 km</div>
+  </div>
+</div>
+
+<!-- ═══ Win ═══ -->
+<div class="screen" id="win-screen">
+  <div class="end-emoji">🏝️</div>
+  <div class="end-title" id="w-title">ラロイア環礁に到着！</div>
+  <div class="end-sub" id="w-sub"></div>
+  <div class="end-stats" id="w-stats"></div>
+  <div class="end-facts" id="w-facts"></div>
+  <button class="btn btn-start btn-retry" id="w-btn" onclick="startGame()" style="margin-top:12px"></button>
+</div>
+
+<!-- ═══ Lose ═══ -->
+<div class="screen" id="lose-screen">
+  <div class="end-emoji" id="l-emoji">🌊</div>
+  <div class="end-title lose-title" id="l-title">航海失敗…</div>
+  <div class="end-sub" id="l-sub"></div>
+  <div class="end-facts" id="l-facts"></div>
+  <button class="btn btn-start btn-retry" id="l-btn" onclick="startGame()" style="margin-top:12px"></button>
+</div>
+
+<!-- ═══ Milestone overlay ═══ -->
+<div class="milestone-overlay" id="milestone-overlay" style="display:none"></div>
+
+<script>
+/* ════════════════════════════════════════
+   コンティキ号 1947 — Game Engine
+   ════════════════════════════════════════ */
+
+let lang = 'ja';
+function t(ja, en) { return lang === 'ja' ? ja : en; }
+function setLang(l) {
+  lang = l;
+  document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.dataset.lang === l));
+  updateUI();
+}
+
+// ── Stars ──
+(function initStars() {
+  const c = document.getElementById('stars');
+  for (let i = 0; i < 60; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    s.style.left = Math.random() * 100 + '%';
+    s.style.top = Math.random() * 50 + '%';
+    s.style.animationDelay = Math.random() * 3 + 's';
+    s.style.width = s.style.height = (1 + Math.random() * 2) + 'px';
+    c.appendChild(s);
+  }
+})();
+
+// ── Game State ──
+let state = {
+  day: 0,
+  food: 65,
+  hp: 80,
+  morale: 70,
+  km: 0,
+  eventsHandled: 0,
+  phase: 'title',
+  usedMilestones: new Set()
+};
+
+const TOTAL_KM = 8000;
+const TOTAL_DAYS = 101;
+
+// ── Events ──
+const EVENTS = [
+  {
+    emoji:'🐟', titleJa:'魚群発見！', titleEn:'Fish School Spotted!',
+    descJa:'いかだの周りにマグロとカツオの群れが現れた。銀色の魚体が水面で跳ねている。',
+    descEn:'A school of tuna and bonito appears around the raft, silver bodies leaping from the waves.',
+    choices:[
+      {ja:'🎣 積極的に釣る',en:'🎣 Fish actively',resJa:'大漁だ！新鮮な魚が手に入った。',resEn:'Great catch! Fresh fish for everyone.',food:18,hp:0,morale:5},
+      {ja:'📝 種類を記録する',en:'📝 Document the species',resJa:'珍しい魚種を観察・記録。科学的成果に乗組員も誇らしげだ。',resEn:'Documented rare species. The crew feels proud of the scientific work.',food:5,hp:0,morale:14}
+    ],
+    factJa:'ヘイエルダールの乗組員は航海中、毎日のように魚を釣って食べていた。特にマグロは最大の食料源だった。',
+    factEn:'Heyerdahl\'s crew fished daily during the voyage. Tuna was their primary food source throughout the 101-day crossing.'
+  },
+  {
+    emoji:'🦈', titleJa:'サメが接近！', titleEn:'Shark Approaching!',
+    descJa:'大きなサメがいかだの下をゆっくりと旋回している。乗組員が緊張の面持ちで海面を見つめる。',
+    descEn:'A large shark slowly circles beneath the raft. The crew watches the surface tensely.',
+    choices:[
+      {ja:'🔱 銛で仕留める',en:'🔱 Harpoon it',resJa:'見事に仕留めた！サメ肉は貴重なタンパク源だ。',resEn:'A clean strike! Shark meat provides valuable protein.',food:22,hp:-3,morale:8},
+      {ja:'🤫 静かにやり過ごす',en:'🤫 Wait quietly',resJa:'サメはしばらくして去っていった。平和が戻る。',resEn:'The shark eventually moves on. Peace returns.',food:0,hp:0,morale:3}
+    ],
+    factJa:'コンティキ号の周りにはサメが絶えず泳いでいた。乗組員は時にサメの尾をつかんで引き上げることもあったという。',
+    factEn:'Sharks constantly swam around the Kon-Tiki. Crew members sometimes grabbed sharks by the tail and hauled them aboard.'
+  },
+  {
+    emoji:'🐠', titleJa:'トビウオの雨！', titleEn:'Flying Fish Rain!',
+    descJa:'夜明け、甲板にトビウオがたくさん落ちていた。夜のうちに飛んできたようだ。',
+    descEn:'At dawn, dozens of flying fish lie on the deck — they flew aboard during the night.',
+    choices:[
+      {ja:'🍳 朝食にする',en:'🍳 Cook for breakfast',resJa:'新鮮なトビウオの朝食。贅沢な一日の始まりだ。',resEn:'Fresh flying fish breakfast. A luxurious start to the day.',food:14,hp:0,morale:8},
+      {ja:'🪝 餌にする',en:'🪝 Use as bait',resJa:'トビウオを餌にして大物を狙う。後で大きな魚が釣れた！',resEn:'Using flying fish as bait pays off — you catch a big one later!',food:20,hp:0,morale:3}
+    ],
+    factJa:'トビウオは実際にコンティキ号の甲板に毎晩のように飛び込んできた。乗組員はこれを朝食のフライにして食べていた。',
+    factEn:'Flying fish actually landed on the Kon-Tiki\'s deck almost every night. The crew fried them for breakfast.'
+  },
+  {
+    emoji:'🌊', titleJa:'嵐が来る！', titleEn:'Storm Approaching!',
+    descJa:'空が暗くなり、風が強まる。波が高くなり始めた。嵐の準備をしなければ。',
+    descEn:'The sky darkens, wind intensifies. Waves grow taller. Time to prepare for the storm.',
+    choices:[
+      {ja:'🔧 いかだを補強する',en:'🔧 Reinforce the raft',resJa:'事前の補強が功を奏した。嵐を無事に乗り越えた。',resEn:'The reinforcement paid off. The raft weathered the storm safely.',food:-4,hp:8,morale:5},
+      {ja:'⚓ 海錨を投入',en:'⚓ Deploy sea anchor',resJa:'海錨で安定を保つ。波は激しいが、いかだは持ちこたえた。',resEn:'The sea anchor holds. Waves rage, but the raft endures.',food:-2,hp:3,morale:-5}
+    ],
+    factJa:'コンティキ号は複数の嵐に遭遇したが、バルサ材の柔軟性のおかげで波を吸収し、沈没を免れた。',
+    factEn:'The Kon-Tiki encountered several storms, but the flexibility of balsa wood absorbed the waves and prevented capsizing.'
+  },
+  {
+    emoji:'🐋', titleJa:'クジラだ！', titleEn:'Whale Sighting!',
+    descJa:'巨大なクジラがいかだのすぐそばに浮上した。潮を噴き上げ、悠然と泳いでいく。壮大な光景だ。',
+    descEn:'A massive whale surfaces right next to the raft, spouting water as it glides past. A magnificent sight.',
+    choices:[
+      {ja:'📸 記録に残す',en:'📸 Document it',resJa:'この壮大な出会いを詳細に記録した。',resEn:'You carefully document this magnificent encounter.',food:0,hp:0,morale:15},
+      {ja:'🤫 静かに見守る',en:'🤫 Watch in silence',resJa:'乗組員全員が息を呑んで見守る。忘れられない瞬間だ。',resEn:'The entire crew watches breathlessly. An unforgettable moment.',food:0,hp:0,morale:18}
+    ],
+    factJa:'航海中、何度もクジラがいかだの近くに現れた。ヘイエルダールは、クジラがいかだを生物と勘違いしているのではと考えた。',
+    factEn:'Whales appeared near the raft multiple times. Heyerdahl thought they might have mistaken the raft for a living creature.'
+  },
+  {
+    emoji:'🌟', titleJa:'満天の星空', titleEn:'Starlit Sky',
+    descJa:'雲一つない夜空に無数の星が輝いている。南十字星がはっきりと見える。',
+    descEn:'A cloudless night sky blazes with countless stars. The Southern Cross shines clearly.',
+    choices:[
+      {ja:'🧭 天体航法で位置確認',en:'🧭 Celestial navigation',resJa:'星の位置から現在地を正確に計算できた。順調に進んでいる。',resEn:'Calculated your position precisely from the stars. You\'re on course.',food:0,hp:0,morale:12},
+      {ja:'😴 ゆっくり休む',en:'😴 Rest peacefully',resJa:'美しい星空の下、乗組員はぐっすり眠った。体力が回復した。',resEn:'Under the beautiful stars, the crew sleeps deeply. Strength restored.',food:0,hp:5,morale:8}
+    ],
+    factJa:'コンティキ号には六分儀があり、航海士エリック・ヘッセルベルグが天体観測で位置を記録していた。',
+    factEn:'The Kon-Tiki carried a sextant. Navigator Erik Hesselberg recorded their position using celestial observations.'
+  },
+  {
+    emoji:'🪵', titleJa:'浸水の兆候', titleEn:'Waterlogging Signs',
+    descJa:'バルサ材の丸太が水を吸い始めている。放置すれば浮力が落ちる。',
+    descEn:'The balsa logs are absorbing water. If left alone, buoyancy will decrease.',
+    choices:[
+      {ja:'🔨 丸太を補修する',en:'🔨 Repair the logs',resJa:'丸太の隙間を塞ぎ、浮力を回復させた。',resEn:'Sealed the gaps between logs and restored buoyancy.',food:-3,hp:12,morale:3},
+      {ja:'📊 経過を観察する',en:'📊 Monitor it',resJa:'しばらく様子を見る。思ったほど悪化しなかった。',resEn:'You observe for now. It doesn\'t worsen as much as expected.',food:0,hp:-5,morale:0}
+    ],
+    factJa:'専門家たちは「バルサ材は2週間で水を吸って沈む」と予測したが、実際にはバルサの樹液が天然の防水剤として機能した。',
+    factEn:'Experts predicted the balsa would absorb water and sink within two weeks, but balsa sap acted as a natural waterproofing agent.'
+  },
+  {
+    emoji:'🌞', titleJa:'凪の海', titleEn:'Becalmed',
+    descJa:'風が止み、海面が鏡のように静まり返っている。いかだは進まない。',
+    descEn:'The wind dies. The sea becomes mirror-smooth. The raft barely moves.',
+    choices:[
+      {ja:'🎣 釣りをして過ごす',en:'🎣 Spend time fishing',resJa:'風を待つ間に良い漁ができた。',resEn:'Good fishing while waiting for the wind.',food:12,hp:0,morale:-3},
+      {ja:'🛠️ 装備を整備する',en:'🛠️ Maintain equipment',resJa:'ロープと帆を点検・修理。いかだの状態が改善した。',resEn:'Inspected and repaired ropes and sail. The raft is in better shape.',food:0,hp:10,morale:-3}
+    ],
+    factJa:'赤道付近では無風の日が続くことがあった。しかし南赤道海流がいかだを西へ押し続けてくれた。',
+    factEn:'Near the equator, windless days sometimes persisted, but the South Equatorial Current kept pushing the raft westward.'
+  },
+  {
+    emoji:'🦑', titleJa:'夜の訪問者', titleEn:'Night Visitors',
+    descJa:'夜、いかだの下で何かが光っている。深海イカが浮上してきたようだ。',
+    descEn:'Something glows beneath the raft at night. Deep-sea squid have risen to the surface.',
+    choices:[
+      {ja:'🪣 捕まえる',en:'🪣 Catch them',resJa:'数匹のイカを捕獲。珍味だ！',resEn:'Caught several squid. A delicacy!',food:15,hp:0,morale:5},
+      {ja:'🔬 発光を観察する',en:'🔬 Observe bioluminescence',resJa:'海中の神秘的な光に乗組員全員が魅了された。',resEn:'The entire crew is mesmerized by the mysterious undersea glow.',food:0,hp:0,morale:16}
+    ],
+    factJa:'ヘイエルダールは夜の海で多くの発光生物を目撃した。深海からの不思議な光は航海日誌に何度も記録されている。',
+    factEn:'Heyerdahl witnessed many bioluminescent creatures at night. Mysterious lights from the deep were recorded multiple times in the ship\'s log.'
+  },
+  {
+    emoji:'🐬', titleJa:'イルカの群れ！', titleEn:'Dolphin Pod!',
+    descJa:'数十頭のイルカがいかだの周りで跳ね回っている。まるで歓迎しているようだ。',
+    descEn:'Dozens of dolphins leap around the raft, as if welcoming you.',
+    choices:[
+      {ja:'🏊 一緒に泳ぐ',en:'🏊 Swim with them',resJa:'乗組員がイルカと泳いだ。最高の気分転換だ！',resEn:'A crew member swims with the dolphins. The best morale boost!',food:0,hp:-2,morale:20},
+      {ja:'👀 甲板から眺める',en:'👀 Watch from deck',resJa:'イルカのショーに笑顔がこぼれる。',resEn:'The dolphin show brings smiles all around.',food:0,hp:0,morale:12}
+    ],
+    factJa:'イルカは何日もいかだに付き添うことがあった。ヘイエルダールはイルカを「海の最高の仲間」と呼んだ。',
+    factEn:'Dolphins sometimes accompanied the raft for days. Heyerdahl called them "the ocean\'s finest companions."'
+  },
+  {
+    emoji:'🌧️', titleJa:'スコール！', titleEn:'Squall!',
+    descJa:'突然の豪雨。短時間だが激しい雨が降り注ぐ。',
+    descEn:'A sudden downpour. Brief but intense rain hammers the raft.',
+    choices:[
+      {ja:'🪣 雨水を集める',en:'🪣 Collect rainwater',resJa:'貴重な真水を大量に確保できた！',resEn:'Collected a large amount of precious fresh water!',food:16,hp:0,morale:5},
+      {ja:'🏠 竹小屋に避難',en:'🏠 Take shelter',resJa:'小屋の中で暖を取る。体力を温存できた。',resEn:'Warmed up inside the cabin. Conserved energy.',food:0,hp:5,morale:5}
+    ],
+    factJa:'太平洋上ではスコールが真水の重要な供給源だった。乗組員は雨のたびに容器を総動員して水を集めた。',
+    factEn:'Squalls were a crucial freshwater source in the Pacific. The crew mobilized every container to collect water during each rain.'
+  },
+  {
+    emoji:'🔧', titleJa:'ロープが傷んでいる', titleEn:'Worn Ropes',
+    descJa:'いかだを束ねる麻ロープの一部がほつれ始めている。海水で劣化が進んでいるようだ。',
+    descEn:'Some hemp ropes binding the raft are fraying. Saltwater is accelerating deterioration.',
+    choices:[
+      {ja:'🪢 全箇所を交換',en:'🪢 Replace all sections',resJa:'予備のロープで全箇所を交換。安心だ。',resEn:'Replaced all sections with spare rope. Safe and sound.',food:-5,hp:15,morale:5},
+      {ja:'🩹 傷んだ箇所だけ補強',en:'🩹 Reinforce damaged spots',resJa:'急を要する箇所を補強した。しばらくは大丈夫そうだ。',resEn:'Reinforced the most urgent spots. Should hold for a while.',food:-2,hp:7,morale:0}
+    ],
+    factJa:'驚くべきことに、麻ロープは航海中ほとんど劣化しなかった。バルサ材の柔軟性がロープへの負荷を軽減していたのだ。',
+    factEn:'Remarkably, the hemp ropes barely deteriorated during the voyage. The flexibility of balsa wood reduced stress on the ropes.'
+  },
+  {
+    emoji:'📻', titleJa:'無線に応答あり！', titleEn:'Radio Contact!',
+    descJa:'短波無線で微かな信号をキャッチした。陸地の無線局のようだ。',
+    descEn:'The shortwave radio picks up a faint signal — a land-based radio station.',
+    choices:[
+      {ja:'📡 現在位置を送信',en:'📡 Transmit position',resJa:'位置情報を送信。外の世界とつながった安心感。',resEn:'Transmitted your position. Reassurance of connection to the world.',food:0,hp:0,morale:18},
+      {ja:'🔋 電池を温存',en:'🔋 Save battery',resJa:'電池は有限。本当に必要な時のためにとっておく。',resEn:'Batteries are finite. Save them for when truly needed.',food:0,hp:3,morale:-3}
+    ],
+    factJa:'通信士のクヌート・ハウグランとトルステイン・ラービーは元ノルウェーの対独レジスタンス工作員で、無線の達人だった。',
+    factEn:'Radio operators Knut Haugland and Torstein Raaby were former Norwegian WWII resistance agents — expert radio operators.'
+  },
+  {
+    emoji:'🌿', titleJa:'漂流物を発見', titleEn:'Drifting Debris',
+    descJa:'木の枝や海藻の塊が流れてきた。海流の変化を示しているかもしれない。',
+    descEn:'Branches and seaweed drift past. This might indicate a change in currents.',
+    choices:[
+      {ja:'🔍 分析する',en:'🔍 Analyze them',resJa:'漂流物の種類から海流の方向を読み取った。航路を微調整。',resEn:'Read the current direction from the debris types. Adjusted course.',food:0,hp:0,morale:8},
+      {ja:'🪵 素材として回収',en:'🪵 Salvage materials',resJa:'木材をいかだの補修に使った。',resEn:'Used the driftwood to repair the raft.',food:0,hp:8,morale:3}
+    ],
+    factJa:'航海中に流れ着く漂流物は、陸地や海流の手がかりとなった。古代ポリネシア人もこうした自然のサインを航海に利用していた。',
+    factEn:'Drifting debris provided clues about land and currents. Ancient Polynesians also used these natural signs for navigation.'
+  },
+  {
+    emoji:'🌅', titleJa:'壮大な夕焼け', titleEn:'Spectacular Sunset',
+    descJa:'水平線が燃えるように赤く染まっている。太平洋のど真ん中で見る夕焼けは格別だ。',
+    descEn:'The horizon blazes red. A sunset in the middle of the Pacific is beyond words.',
+    choices:[
+      {ja:'🎶 歌を歌う',en:'🎶 Sing together',resJa:'乗組員で歌を歌い、連帯感が深まった。',resEn:'The crew sings together, deepening their bond.',food:0,hp:0,morale:14},
+      {ja:'✍️ 航海日誌に記す',en:'✍️ Write in the log',resJa:'この瞬間を言葉に残す。後世への記録だ。',resEn:'Captured this moment in words. A record for posterity.',food:0,hp:0,morale:10}
+    ],
+    factJa:'ヘイエルダールは航海日誌に太平洋の壮大な自然を詳細に記録した。この記録は後にベストセラー『コンティキ号探検記』となる。',
+    factEn:'Heyerdahl recorded the Pacific\'s grandeur in detail. These notes became the bestselling book "Kon-Tiki."'
+  }
+];
+
+// ── Milestones ──
+const MILESTONES = [
+  {
+    day:1, emoji:'🚢',
+    titleJa:'出航！', titleEn:'Setting Sail!',
+    descJa:'1947年4月28日、ペルーのカヤオ港を出発。6人の冒険家を乗せたバルサ材のいかだ「コンティキ号」が太平洋に漕ぎ出した。目指すは8,000km先のポリネシア。専門家たちは「2週間で沈む」と言った。',
+    descEn:'April 28, 1947. The balsa raft "Kon-Tiki" departs Callao, Peru with 6 adventurers. Destination: Polynesia, 8,000km away. Experts said "it will sink in two weeks."',
+    food:5, hp:0, morale:10
+  },
+  {
+    day:8, emoji:'🌊',
+    titleJa:'フンボルト海流に乗る', titleEn:'Entering the Humboldt Current',
+    descJa:'冷たいフンボルト海流がいかだを沖合へ押し出し、南赤道海流に乗り換えた。西へ向かう自然の高速道路だ。ここからは海流と貿易風が味方してくれる。',
+    descEn:'The cold Humboldt Current pushes the raft offshore into the South Equatorial Current — nature\'s westbound highway. From here, currents and trade winds are your allies.',
+    food:0, hp:0, morale:8
+  },
+  {
+    day:17, emoji:'🐠',
+    titleJa:'初めてのトビウオ', titleEn:'First Flying Fish',
+    descJa:'朝、甲板に銀色の魚が落ちていた。トビウオだ！夜のうちに飛び込んできたらしい。これからほぼ毎朝、トビウオが朝食を届けてくれることになる。',
+    descEn:'A silver fish lies on the deck at dawn. A flying fish! It flew aboard during the night. From now on, flying fish will deliver breakfast almost every morning.',
+    food:10, hp:0, morale:5
+  },
+  {
+    day:30, emoji:'⚓',
+    titleJa:'引き返せない地点', titleEn:'Point of No Return',
+    descJa:'出発から30日。もはや風と海流に逆らって引き返すことは不可能だ。前に進むしかない。乗組員の覚悟が一層固まった。',
+    descEn:'Day 30. Returning against wind and current is now impossible. The only way is forward. The crew\'s resolve hardens.',
+    food:0, hp:0, morale:10
+  },
+  {
+    day:45, emoji:'🎯',
+    titleJa:'中間地点！', titleEn:'Halfway Point!',
+    descJa:'4,000kmを突破！ポリネシアまであと半分。いかだは順調に進んでいる。「沈む」という予測を裏切り、バルサ材は想像以上に丈夫だった。',
+    descEn:'Past 4,000km! Halfway to Polynesia. The raft is holding strong, defying predictions. The balsa wood proved far more durable than imagined.',
+    food:5, hp:5, morale:15
+  },
+  {
+    day:56, emoji:'🦈',
+    titleJa:'ジンベエザメとの遭遇', titleEn:'Whale Shark Encounter',
+    descJa:'全長12メートルのジンベエザメがいかだの真下に現れた！世界最大の魚が、ゆっくりと優雅に泳いでいく。恐怖と感動が入り混じる瞬間。',
+    descEn:'A 40-foot whale shark appears directly beneath the raft! The world\'s largest fish glides past slowly and gracefully. A moment of terror and wonder.',
+    food:0, hp:0, morale:12
+  },
+  {
+    day:72, emoji:'⛈️',
+    titleJa:'大嵐！', titleEn:'The Great Storm!',
+    descJa:'航海最大の嵐が襲来。巨大な波がいかだを翻弄し、帆柱が折れそうに軋む。乗組員は命綱をつけて必死に耐える。これは航海最大の試練だ。',
+    descEn:'The worst storm of the voyage strikes. Massive waves toss the raft. The mast groans. The crew ties themselves on and endures. This is the ultimate test.',
+    food:-8, hp:-12, morale:-10
+  },
+  {
+    day:86, emoji:'🐦',
+    titleJa:'海鳥が来た！', titleEn:'Seabirds Spotted!',
+    descJa:'水平線から鳥の群れが飛んできた！海鳥は陸地から300km以内にしか飛ばない。つまり——近くに島があるということだ！',
+    descEn:'A flock of birds approaches from the horizon! Seabirds never fly more than 300km from land. That means — an island is near!',
+    food:0, hp:0, morale:20
+  },
+  {
+    day:95, emoji:'☁️',
+    titleJa:'陸雲を発見！', titleEn:'Land Clouds!',
+    descJa:'水平線上に、一点だけ動かない雲がある。「陸雲」——島の上に発生する特徴的な雲だ。古代ポリネシア人はこの雲で島を見つけていた。ゴールは近い！',
+    descEn:'A single stationary cloud on the horizon. A "land cloud" — formed above islands. Ancient Polynesians found islands this way. The goal is near!',
+    food:0, hp:0, morale:20
+  }
+];
+
+// ── Narrations for quiet days ──
+const NARRATIONS_JA = [
+  '穏やかな海が続く。波の音だけが聞こえる。',
+  '貿易風が帆を膨らませ、いかだは西へ進む。',
+  '太陽が容赦なく照りつける。日陰の竹小屋がありがたい。',
+  '夜、水平線の向こうに稲妻が光った。遠い嵐だ。',
+  '朝もやの中、海面がガラスのように静かだ。',
+  '雲の形を眺めながら、故郷のことを想う。',
+  'バルサ材の香りが海風に混じる。不思議と落ち着く。',
+  '海は今日も果てしなく広い。地球の大きさを実感する。',
+  '夕暮れ、海が黄金色に輝いた。',
+  '波の上で揺られながら、古代の航海者に思いを馳せる。'
+];
+const NARRATIONS_EN = [
+  'Calm seas continue. Only the sound of waves.',
+  'Trade winds fill the sail, pushing the raft westward.',
+  'The sun beats down mercilessly. The bamboo cabin provides welcome shade.',
+  'Lightning flashes beyond the horizon at night. A distant storm.',
+  'Morning mist. The sea is glass-smooth.',
+  'Watching cloud shapes, thinking of home.',
+  'The scent of balsa wood mixes with the sea breeze. Strangely calming.',
+  'The ocean stretches endlessly. You feel the immensity of the Earth.',
+  'At dusk, the sea turns golden.',
+  'Rocking on the waves, imagining ancient navigators.'
+];
+
+// ── Weather icons by day ──
+function getWeather(day) {
+  if (day === 72) return '⛈️';
+  const r = (day * 7 + 13) % 100;
+  if (r < 50) return '☀️';
+  if (r < 70) return '⛅';
+  if (r < 85) return '🌤️';
+  return '🌧️';
+}
+
+// ── Core game functions ──
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+function applyDrain(days) {
+  state.food  = clamp(state.food  - days * 1.6, 0, 100);
+  state.hp    = clamp(state.hp    - days * 0.5, 0, 100);
+  state.morale= clamp(state.morale- days * 0.9, 0, 100);
+}
+
+function applyChanges(food, hp, morale) {
+  state.food  = clamp(state.food  + food, 0, 100);
+  state.hp    = clamp(state.hp    + hp, 0, 100);
+  state.morale= clamp(state.morale+ morale, 0, 100);
+}
+
+function advanceDays(n) {
+  state.day = Math.min(state.day + n, TOTAL_DAYS);
+  state.km = Math.round((state.day / TOTAL_DAYS) * TOTAL_KM);
+}
+
+function checkLose() {
+  if (state.food <= 0) return 'food';
+  if (state.hp <= 0) return 'hp';
+  if (state.morale <= 0) return 'morale';
+  return null;
+}
+
+// ── Rendering ──
+function updateResources() {
+  const f = Math.round(state.food), h = Math.round(state.hp), m = Math.round(state.morale);
+  document.getElementById('r-food').style.width = f + '%';
+  document.getElementById('r-hp').style.width = h + '%';
+  document.getElementById('r-mor').style.width = m + '%';
+  document.getElementById('r-food-v').textContent = f;
+  document.getElementById('r-hp-v').textContent = h;
+  document.getElementById('r-mor-v').textContent = m;
+  document.getElementById('r-food-l').textContent = t('食料','Food');
+  document.getElementById('r-hp-l').textContent = t('いかだ','Raft');
+  document.getElementById('r-mor-l').textContent = t('士気','Morale');
+}
+
+function updateProgress() {
+  const pct = (state.day / TOTAL_DAYS) * 100;
+  document.getElementById('p-fill').style.width = pct + '%';
+  document.getElementById('p-from').textContent = t('カヤオ','Callao');
+  document.getElementById('p-to').textContent = t('ツアモツ','Tuamotu');
+  document.getElementById('p-km').textContent = state.km.toLocaleString() + ' km / 8,000 km';
+  document.getElementById('day-display').textContent = t('第','Day ') + state.day + t('日 / 101日目',' / 101');
+  document.getElementById('weather-icon').textContent = getWeather(state.day);
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ── Card rendering ──
+function renderSailingCard() {
+  const nIdx = (state.day * 3 + 7) % NARRATIONS_JA.length;
+  const narr = t(NARRATIONS_JA[nIdx], NARRATIONS_EN[nIdx]);
+  const area = document.getElementById('card-area');
+  area.innerHTML = `
+    <div class="sailing-card">
+      <div style="font-size:36px;margin-bottom:12px">⛵</div>
+      <div class="sailing-narration">${narr}</div>
+      <button class="btn-sail" onclick="doAdvance()">${t('航海を続ける ▶','Continue Voyage ▶')}</button>
+    </div>`;
+}
+
+function renderEventCard(ev) {
+  const area = document.getElementById('card-area');
+  let choicesHTML = ev.choices.map((c, i) => `
+    <button class="choice-btn" onclick="chooseEvent(${i})">${t(c.ja, c.en)}</button>`).join('');
+  area.innerHTML = `
+    <div class="event-card">
+      <div class="card-emoji">${ev.emoji}</div>
+      <div class="card-title">${t(ev.titleJa, ev.titleEn)}</div>
+      <div class="card-desc">${t(ev.descJa, ev.descEn)}</div>
+      <div class="card-choices">${choicesHTML}</div>
+    </div>`;
+}
+
+function renderResultCard(choice, ev) {
+  const area = document.getElementById('card-area');
+  let changesHTML = '';
+  if (choice.food) changesHTML += `<span class="${choice.food>0?'change-pos':'change-neg'}">${choice.food>0?'+':''}${choice.food} ${t('食料','Food')}</span>`;
+  if (choice.hp) changesHTML += `<span class="${choice.hp>0?'change-pos':'change-neg'}">${choice.hp>0?'+':''}${choice.hp} ${t('いかだ','Raft')}</span>`;
+  if (choice.morale) changesHTML += `<span class="${choice.morale>0?'change-pos':'change-neg'}">${choice.morale>0?'+':''}${choice.morale} ${t('士気','Morale')}</span>`;
+
+  let factHTML = '';
+  if (ev.factJa) {
+    factHTML = `<div class="fact-box"><div class="fact-label">${t('📖 史実','📖 Historical Fact')}</div><div class="fact-text">${t(ev.factJa, ev.factEn)}</div></div>`;
+  }
+
+  area.innerHTML = `
+    <div class="result-card">
+      <div style="font-size:32px;margin-bottom:8px">${ev.emoji}</div>
+      <div class="result-text">${t(choice.resJa, choice.resEn)}</div>
+      <div class="result-changes">${changesHTML}</div>
+      ${factHTML}
+      <button class="btn-next" onclick="afterEvent()">${t('次へ ▶','Next ▶')}</button>
+    </div>`;
+}
+
+// ── Milestone ──
+let currentMilestone = null;
+function showMilestone(ms) {
+  currentMilestone = ms;
+  const overlay = document.getElementById('milestone-overlay');
+  let changesHTML = '';
+  if (ms.food) changesHTML += `<span class="${ms.food>0?'change-pos':'change-neg'}">${ms.food>0?'+':''}${ms.food} ${t('食料','Food')}</span>`;
+  if (ms.hp) changesHTML += `<span class="${ms.hp>0?'change-pos':'change-neg'}">${ms.hp>0?'+':''}${ms.hp} ${t('いかだ','Raft')}</span>`;
+  if (ms.morale) changesHTML += `<span class="${ms.morale>0?'change-pos':'change-neg'}">${ms.morale>0?'+':''}${ms.morale} ${t('士気','Morale')}</span>`;
+
+  overlay.innerHTML = `
+    <div class="milestone-card">
+      <div class="milestone-day">${t('第','DAY ')}${ms.day}${t('日目','')}</div>
+      <div class="milestone-emoji">${ms.emoji}</div>
+      <div class="milestone-title">${t(ms.titleJa, ms.titleEn)}</div>
+      <div class="milestone-desc">${t(ms.descJa, ms.descEn)}</div>
+      ${changesHTML ? '<div class="result-changes" style="margin-bottom:16px">' + changesHTML + '</div>' : ''}
+      <button class="btn-next" onclick="closeMilestone()">${t('了解 ▶','Got it ▶')}</button>
+    </div>`;
+  overlay.style.display = 'flex';
+}
+
+function closeMilestone() {
+  const ms = currentMilestone;
+  applyChanges(ms.food, ms.hp, ms.morale);
+  updateResources();
+  document.getElementById('milestone-overlay').style.display = 'none';
+  currentMilestone = null;
+
+  const lost = checkLose();
+  if (lost) { showLose(lost); return; }
+  if (state.day >= TOTAL_DAYS) { showWin(); return; }
+  renderSailingCard();
+}
+
+// ── Game flow ──
+let currentEvent = null;
+
+function doAdvance() {
+  const daysToAdvance = 3 + Math.floor(Math.random() * 2);
+  const prevDay = state.day;
+  advanceDays(daysToAdvance);
+  applyDrain(daysToAdvance);
+  updateResources();
+  updateProgress();
+
+  // Check milestones
+  for (const ms of MILESTONES) {
+    if (ms.day > prevDay && ms.day <= state.day && !state.usedMilestones.has(ms.day)) {
+      state.usedMilestones.add(ms.day);
+      state.day = ms.day;
+      state.km = Math.round((state.day / TOTAL_DAYS) * TOTAL_KM);
+      updateProgress();
+      showMilestone(ms);
+      return;
+    }
+  }
+
+  const lost = checkLose();
+  if (lost) { showLose(lost); return; }
+  if (state.day >= TOTAL_DAYS) { showWin(); return; }
+
+  // Random event?
+  if (Math.random() < 0.55) {
+    currentEvent = EVENTS[Math.floor(Math.random() * EVENTS.length)];
+    renderEventCard(currentEvent);
+  } else {
+    renderSailingCard();
+  }
+}
+
+function chooseEvent(idx) {
+  const choice = currentEvent.choices[idx];
+  applyChanges(choice.food, choice.hp, choice.morale);
+  state.eventsHandled++;
+  updateResources();
+  renderResultCard(choice, currentEvent);
+}
+
+function afterEvent() {
+  currentEvent = null;
+  const lost = checkLose();
+  if (lost) { showLose(lost); return; }
+  if (state.day >= TOTAL_DAYS) { showWin(); return; }
+  renderSailingCard();
+}
+
+// ── Win / Lose ──
+function showWin() {
+  showScreen('win-screen');
+  document.getElementById('w-title').textContent = t('ラロイア環礁に到着！','Arrived at Raroia Atoll!');
+  document.getElementById('w-sub').textContent = t(
+    '101日間の太平洋横断を成し遂げた！バルサ材のいかだ「コンティキ号」は、専門家の予測を裏切り、8,000kmの航海を完走した。',
+    'You completed the 101-day Pacific crossing! The balsa raft "Kon-Tiki" defied expert predictions and completed the 8,000km voyage.'
+  );
+  document.getElementById('w-stats').innerHTML = `
+    <div class="stat-item"><div class="stat-val">${TOTAL_DAYS}</div><div class="stat-label">${t('航海日数','Days at Sea')}</div></div>
+    <div class="stat-item"><div class="stat-val">${state.eventsHandled}</div><div class="stat-label">${t('遭遇した出来事','Events Handled')}</div></div>
+    <div class="stat-item"><div class="stat-val">${Math.round(state.food)}</div><div class="stat-label">${t('残り食料','Food Left')}</div></div>
+    <div class="stat-item"><div class="stat-val">${Math.round(state.hp)}</div><div class="stat-label">${t('いかだHP','Raft HP')}</div></div>`;
+  document.getElementById('w-facts').innerHTML = `
+    <h3>${t('📖 史実：コンティキ号のその後','📖 What Happened Next')}</h3>
+    <p>${t(
+      '1947年8月7日、コンティキ号はツアモツ諸島のラロイア環礁に到達。サンゴ礁に乗り上げたが、乗組員6人は全員無事だった。ヘイエルダールの著書『コンティキ号探検記』は73か国語に翻訳され、1950年のドキュメンタリー映画はアカデミー賞を受賞した。この航海は「古代南米人がポリネシアに到達できた可能性」を実証したが、DNA研究によりポリネシア人の祖先は東南アジアからの航海者であることが後に判明。しかしこの冒険は、人類の海洋航海への情熱と探究心の象徴として今なお語り継がれている。',
+      'On August 7, 1947, the Kon-Tiki reached Raroia Atoll in the Tuamotu Islands. It ran aground on the reef, but all 6 crew members survived. Heyerdahl\'s book "Kon-Tiki" was translated into 73 languages, and the 1950 documentary won an Academy Award. The voyage demonstrated that ancient South Americans could have reached Polynesia, though DNA research later showed Polynesians descended from Southeast Asian seafarers. Yet this adventure remains an enduring symbol of human passion for maritime exploration.'
+    )}</p>`;
+  document.getElementById('w-btn').textContent = t('もう一度 航海する','Voyage Again');
+}
+
+function showLose(reason) {
+  showScreen('lose-screen');
+  const reasons = {
+    food: {
+      emoji: '🍖',
+      ja: '食料が尽きた…', en: 'Out of food...',
+      descJa: '太平洋のど真ん中で食料が底をついてしまった。しかし実際のコンティキ号は、毎日のように魚を釣り、トビウオが甲板に飛び込んできたおかげで、食料に困ることはほとんどなかった。',
+      descEn: 'Food ran out in the middle of the Pacific. In reality, the Kon-Tiki crew fished daily and flying fish landed on deck regularly — they rarely went hungry.'
+    },
+    hp: {
+      emoji: '🪵',
+      ja: 'いかだが崩壊…', en: 'Raft collapsed...',
+      descJa: 'いかだが波に耐えきれなくなった。しかし実際のバルサ材は、専門家の予測に反して驚異的な耐久性を発揮した。バルサの樹液が天然の防水剤として機能し、ロープの柔軟な構造が波の衝撃を吸収したのだ。',
+      descEn: 'The raft could no longer withstand the waves. In reality, the balsa wood showed remarkable durability — its sap acted as natural waterproofing, and the flexible rope structure absorbed wave impacts.'
+    },
+    morale: {
+      emoji: '😔',
+      ja: '乗組員の士気が崩壊…', en: 'Crew morale collapsed...',
+      descJa: '乗組員が航海を続ける気力を失ってしまった。実際のコンティキ号では、6人の乗組員が互いを支え合い、科学的発見への情熱が航海を最後まで支えた。ヘイエルダールのリーダーシップも重要だった。',
+      descEn: 'The crew lost the will to continue. In reality, the 6 crew members supported each other, and their passion for scientific discovery sustained the voyage. Heyerdahl\'s leadership was crucial.'
+    }
+  };
+  const r = reasons[reason];
+  document.getElementById('l-emoji').textContent = r.emoji;
+  document.getElementById('l-title').textContent = t(r.ja, r.en);
+  document.getElementById('l-sub').textContent = t(
+    `第${state.day}日目、${state.km.toLocaleString()}km地点で航海は終わった。`,
+    `The voyage ended on day ${state.day}, at ${state.km.toLocaleString()}km.`
+  );
+  document.getElementById('l-facts').innerHTML = `
+    <h3>${t('📖 実際はどうだったのか','📖 What Actually Happened')}</h3>
+    <p>${t(r.descJa, r.descEn)}</p>`;
+  document.getElementById('l-btn').textContent = t('もう一度 挑戦する','Try Again');
+}
+
+// ── Start / Reset ──
+function startGame() {
+  state = { day: 0, food: 65, hp: 80, morale: 70, km: 0, eventsHandled: 0, phase: 'playing', usedMilestones: new Set() };
+  showScreen('game-screen');
+  updateResources();
+  updateProgress();
+
+  // Show day 1 milestone
+  state.day = 1;
+  state.km = Math.round((1 / TOTAL_DAYS) * TOTAL_KM);
+  updateProgress();
+  state.usedMilestones.add(1);
+  showMilestone(MILESTONES[0]);
+}
+
+// ── UI text updates ──
+function updateUI() {
+  document.getElementById('t-main').textContent = t('コンティキ号','Kon-Tiki');
+  document.getElementById('t-sub').textContent = t('太平洋いかだ航海','Pacific Raft Expedition');
+  document.getElementById('t-intro').textContent = t(
+    '1947年、ノルウェーの探検家トール・ヘイエルダールは「古代南米人がいかだで太平洋を渡ってポリネシアに到達できた」という説を証明するため、バルサ材のいかだで8,000kmの航海に挑んだ。あなたは6人の乗組員を率いて、101日間の太平洋横断を成し遂げられるか？',
+    'In 1947, Norwegian explorer Thor Heyerdahl set out to prove that ancient South Americans could have reached Polynesia by raft. He built a balsa wood raft and sailed 8,000km across the Pacific. Can you lead the 6-person crew through 101 days at sea?'
+  );
+  document.getElementById('t-btn').textContent = t('⛵ 航海に出る','⛵ Set Sail');
+
+  if (state.phase === 'playing') {
+    updateResources();
+    updateProgress();
+  }
+}
+updateUI();
+
+// ── Night sky based on day ──
+function updateSkyTime() {
+  const hour = (state.day % 4);
+  const stars = document.getElementById('stars');
+  stars.style.opacity = hour >= 2 ? '1' : '0.2';
+}
+</script>
+</body>
+</html>
